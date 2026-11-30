@@ -21,6 +21,7 @@ import '../rust/api/dart_types.dart';
 import '../rust/api/maplibre_api.dart' show CreateNewSessionResponse;
 import 'maplibre_js.dart';
 import 'web_camera.dart';
+import 'web_math.dart';
 
 export '../rust/api/maplibre_api.dart' show CreateNewSessionResponse;
 
@@ -49,6 +50,7 @@ void adoptWebMap(int sessionId, web.HTMLElement frame) =>
 Future<CreateNewSessionResponse> createNewMapSession({
   required MapInitConfig config,
 }) async {
+  registerWebMapMath();
   await loadMapLibreJs();
   final id = ++_lastSessionId;
   _sessions[id] = _WebSession(config);
@@ -164,7 +166,6 @@ class _WebSession {
             'maxPitch': maxPitch,
             // Flutter delivers the gestures.
             'interactive': false,
-            'trackResize': false,
             'pixelRatio': 1,
             'antialias': config.enableMultisampling,
           }.jsify()!
@@ -234,7 +235,9 @@ class _WebSession {
   void resize(MapSize size) {
     _size = size;
     _applySize();
-    map.resize();
+    // A hidden element measures as empty, which MapLibre would replace with a
+    // default size. It also watches the element, so it catches up when shown.
+    if (element.clientWidth > 0) map.resize();
   }
 
   JSAny _style([Map<String, Object?>? raster]) => {
