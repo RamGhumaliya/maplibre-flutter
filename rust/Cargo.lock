@@ -870,7 +870,7 @@ dependencies = [
 [[package]]
 name = "flutter_rust_bridge"
 version = "2.14.0-beta.2"
-source = "git+https://github.com/shri-acha/flutter_rust_bridge?rev=d1c1957a045825434c86ef6bc936c3299431c5fb#d1c1957a045825434c86ef6bc936c3299431c5fb"
+source = "git+https://github.com/fzyzcjy/flutter_rust_bridge?rev=d6449ef22715c8326b2c382b0c7dd6207b9d1e95#d6449ef22715c8326b2c382b0c7dd6207b9d1e95"
 dependencies = [
  "allo-isolate",
  "android_logger",
@@ -898,7 +898,7 @@ dependencies = [
 [[package]]
 name = "flutter_rust_bridge_macros"
 version = "2.14.0-beta.2"
-source = "git+https://github.com/shri-acha/flutter_rust_bridge?rev=d1c1957a045825434c86ef6bc936c3299431c5fb#d1c1957a045825434c86ef6bc936c3299431c5fb"
+source = "git+https://github.com/fzyzcjy/flutter_rust_bridge?rev=d6449ef22715c8326b2c382b0c7dd6207b9d1e95#d6449ef22715c8326b2c382b0c7dd6207b9d1e95"
 dependencies = [
  "hex",
  "md-5",

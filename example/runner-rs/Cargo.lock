@@ -1078,6 +1078,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "flutter-shell-agent"
+version = "0.1.0"
+dependencies = [
+ "png",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "flutter-shell-core"
 version = "0.1.0"
 
@@ -1105,11 +1114,15 @@ dependencies = [
  "async-trait",
  "flutter-gpu-queue",
  "flutter-plugin-sdk",
+ "flutter-shell-agent",
  "flutter-shell-core",
  "flutter-shell-wgpu",
  "jni",
  "log",
  "ndk-context",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "parking_lot",
  "raw-window-handle",
  "serde",
@@ -1124,7 +1137,7 @@ dependencies = [
 [[package]]
 name = "flutter_rust_bridge"
 version = "2.14.0-beta.2"
-source = "git+https://github.com/shri-acha/flutter_rust_bridge?rev=d1c1957a045825434c86ef6bc936c3299431c5fb#d1c1957a045825434c86ef6bc936c3299431c5fb"
+source = "git+https://github.com/fzyzcjy/flutter_rust_bridge?rev=d6449ef22715c8326b2c382b0c7dd6207b9d1e95#d6449ef22715c8326b2c382b0c7dd6207b9d1e95"
 dependencies = [
  "allo-isolate",
  "android_logger",
@@ -1152,7 +1165,7 @@ dependencies = [
 [[package]]
 name = "flutter_rust_bridge_macros"
 version = "2.14.0-beta.2"
-source = "git+https://github.com/shri-acha/flutter_rust_bridge?rev=d1c1957a045825434c86ef6bc936c3299431c5fb#d1c1957a045825434c86ef6bc936c3299431c5fb"
+source = "git+https://github.com/fzyzcjy/flutter_rust_bridge?rev=d6449ef22715c8326b2c382b0c7dd6207b9d1e95#d6449ef22715c8326b2c382b0c7dd6207b9d1e95"
 dependencies = [
  "hex",
  "md-5",
@@ -4675,11 +4688,20 @@ dependencies = [
  "rustc-hash 1.1.0",
  "smallvec",
  "thiserror 2.0.21",
+ "wgpu-core-deps-apple",
  "wgpu-core-deps-linux-android-bsd",
  "wgpu-core-deps-windows",
  "wgpu-hal",
  "wgpu-naga-bridge",
  "wgpu-types",
+]
+
+[[package]]
+name = "wgpu-core-deps-apple"
+version = "30.0.0"
+source = "git+https://github.com/gfx-rs/wgpu.git?rev=014d9e84813a2946febfa4888694c0b70565b2f5#014d9e84813a2946febfa4888694c0b70565b2f5"
+dependencies = [
+ "wgpu-hal",
 ]
 
 [[package]]

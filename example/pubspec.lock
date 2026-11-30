@@ -127,9 +127,9 @@ packages:
     dependency: transitive
     description:
       path: frb_dart
-      ref: d1c1957a045825434c86ef6bc936c3299431c5fb
-      resolved-ref: d1c1957a045825434c86ef6bc936c3299431c5fb
-      url: "https://github.com/shri-acha/flutter_rust_bridge"
+      ref: d6449ef22715c8326b2c382b0c7dd6207b9d1e95
+      resolved-ref: d6449ef22715c8326b2c382b0c7dd6207b9d1e95
+      url: "https://github.com/fzyzcjy/flutter_rust_bridge"
     source: git
     version: "2.14.0-beta.2"
   flutter_test:

@@ -75,10 +75,10 @@ Projection runs in Dart without initializing the native bridge. The built-in
 line and polygon editing painters use this API; no Rust binding regeneration is
 needed for this addition.
 
-## Experimental independent bridge
+## Independent bridge
 
-This branch pins the Rust and Dart runtimes to
-[shri-acha/flutter_rust_bridge, revision d1c1957a](https://github.com/shri-acha/flutter_rust_bridge/tree/d1c1957a045825434c86ef6bc936c3299431c5fb),
+The Rust and Dart runtimes use a commit from upstream Flutter Rust Bridge's `master`:
+[fzyzcjy/flutter_rust_bridge, revision d6449ef](https://github.com/fzyzcjy/flutter_rust_bridge/tree/d6449ef22715c8326b2c382b0c7dd6207b9d1e95),
 version `2.14.0-beta.2`. Keep strict codegen-version and content-hash checks enabled.
 The `native_symbol_prefix` configuration sets
 `maplibre_flutter_` on this package's hash, dispatchers, and callback delivery.
@@ -92,14 +92,8 @@ package's Dart API does not depend on an application-owned hub. FRB is resolved
 from the pinned remote Git dependency; the vendored Dart runtime and handwritten
 namespace script have been removed.
 
-Install the matching generator with:
-
-```sh
-cargo install --git https://github.com/shri-acha/flutter_rust_bridge --rev d1c1957a045825434c86ef6bc936c3299431c5fb --locked flutter_rust_bridge_codegen
-```
-
-`FRB_CODEGEN_BIN` can select an already-built matching generator for
-`go-task codegen`. Regenerate Rust and Dart together after native API changes.
+`go-task codegen` installs the generator from the same upstream commit.
+Regenerate Rust and Dart together after native API changes.
 
 ## Architecture
 

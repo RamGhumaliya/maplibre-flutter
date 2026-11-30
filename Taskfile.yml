@@ -2,6 +2,8 @@ version: "3"
 
 vars:
     DART_BIN: "rlutter dart"
+    FRB_CODEGEN_REV: d6449ef22715c8326b2c382b0c7dd6207b9d1e95
+    FRB_CODEGEN_ROOT: 'rust/target/frb-codegen/{{.FRB_CODEGEN_REV}}'
 
 tasks:
     # --- Rust tasks ---
@@ -73,9 +75,20 @@ tasks:
         cmds:
             - "{{.DART_BIN}} pub get"
 
+    install-frb-codegen:
+        desc: Install the upstream generator matching the Rust and Dart runtimes
+        status:
+            - 'test -x "{{.FRB_CODEGEN_ROOT}}/bin/flutter_rust_bridge_codegen"'
+        cmds:
+            - cargo install --locked --git https://github.com/fzyzcjy/flutter_rust_bridge --rev {{.FRB_CODEGEN_REV}} --root "{{.FRB_CODEGEN_ROOT}}" flutter_rust_bridge_codegen
+
     codegen:
         desc: Generate standalone MapLibre FRB bindings and Dart models
+        deps: [install-frb-codegen]
+        env:
+            FRB_CODEGEN_BIN: '{{.FRB_CODEGEN_ROOT}}/bin/flutter_rust_bridge_codegen'
         cmds:
+            - rlutter dart pub get
             - sh tool/codegen.sh
             - rlutter dart run build_runner build
             - rlutter dart format lib/src/rust
