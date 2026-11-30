@@ -107,7 +107,7 @@ class MapLibreMapController {
         layers: layers,
         sessionId: newSessionResp.sessionId,
         stateBroadcast: stateBroadcast,
-        textureId: newSessionResp.textureId,
+        textureId: newSessionResp.textureId.toInt(),
       );
 
       for (final layer in layers) {
@@ -313,7 +313,7 @@ class MapLibreMapController {
         if (!_running) {
           return;
         }
-        _textureId.value = newTextureId;
+        _textureId.value = newTextureId.toInt();
         _size = newSize;
       } catch (e) {
         _log.severe('Error resizing map', e);

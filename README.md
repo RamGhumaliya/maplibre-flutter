@@ -184,3 +184,10 @@ Dart adapters, not just disabling a Cargo feature.
   native exports and Dart lookups without a post-generation namespace patch.
   Application-owned bridges exclude the standalone dispatcher with
   `default-features = false`.
+
+## Web
+
+The package compiles for web, but cannot draw maps there yet. `initMapLibre` does
+nothing and `isMapLibreSupported` is `false`; show a placeholder instead of
+creating a `MapLibreMapWidget` or `MapLibreMapController`.
+
