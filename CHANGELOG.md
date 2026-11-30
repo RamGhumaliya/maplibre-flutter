@@ -1,7 +1,8 @@
 ## Unreleased
 
 - Support the web target with MapLibre GL JS behind the same widgets,
-  controller and overlays. Applications serve its files from `maplibre-gl/`.
+  controller and overlays. Applications serve its files, including the right to
+  left text plugin, from `maplibre-gl/`.
 
 - Add `MapLibrePathProjection` for camera-clipped polygon and polyline paths.
   Prevent behind-camera vertices from drawing stray diagonal edges in tilted

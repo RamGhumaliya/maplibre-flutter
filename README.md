@@ -197,9 +197,12 @@ next to the application's `index.html`:
 
 They are loaded with the first map, unless the page already includes them.
 
+For Hebrew and Arabic labels, also serve `dist/mapbox-gl-rtl-text.js` of
+[`@mapbox/mapbox-gl-rtl-text`](https://github.com/mapbox/mapbox-gl-rtl-text) 0.3.0,
+with its licence, from the same folder. Without it MapLibre GL JS draws such text
+backwards.
+
 Differences on web:
 
-- Point and polygon feature layers (`LayerConfig.pointLayer`, `polygonLayer`) are
-  not available; use the overlay widgets.
 - `cachePath` is ignored: the browser caches tiles.
 - Tile servers and style sources need CORS headers if they are on another origin.
