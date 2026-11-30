@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:maplibre_flutter/src/map/controller.dart';
 import 'package:maplibre_flutter/src/rust/api/dart_types.dart';
 import 'package:maplibre_flutter/src/layer/overlay/overlay.dart';
+import 'map_surface.dart';
 
 final _log = Logger('MapLibreMapWidget');
 
@@ -320,7 +321,7 @@ class _MapLibreMapWidgetState extends State<MapLibreMapWidget> {
     Widget mapContent = Stack(
       children: [
         // The actual map texture
-        Positioned.fill(child: Texture(textureId: textureId)),
+        Positioned.fill(child: buildMapSurface(textureId)),
         // Geo-anchored widgets from LayerController
         ListenableBuilder(
           listenable: widget.controller.layerController.overlaysRevision,

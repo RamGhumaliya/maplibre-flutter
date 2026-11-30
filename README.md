@@ -187,7 +187,19 @@ Dart adapters, not just disabling a Cargo feature.
 
 ## Web
 
-The package compiles for web, but cannot draw maps there yet. `initMapLibre` does
-nothing and `isMapLibreSupported` is `false`; show a placeholder instead of
-creating a `MapLibreMapWidget` or `MapLibreMapController`.
+Browsers draw maps with [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js)
+5.x, using the same widgets, controller and overlays as native platforms. Serve
+these files of its `dist` folder, with its licence, from a `maplibre-gl/` folder
+next to the application's `index.html`:
 
+- `maplibre-gl.js`
+- `maplibre-gl.css`
+
+They are loaded with the first map, unless the page already includes them.
+
+Differences on web:
+
+- Point and polygon feature layers (`LayerConfig.pointLayer`, `polygonLayer`) are
+  not available; use the overlay widgets.
+- `cachePath` is ignored: the browser caches tiles.
+- Tile servers and style sources need CORS headers if they are on another origin.

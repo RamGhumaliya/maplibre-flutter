@@ -29,15 +29,22 @@ final _log = Logger('MapLibreWeb');
 const _zoomDuration = 220;
 const _flingTau = 0.35;
 const _flingMinSpeed = 150.0;
-const _flingStopSpeed = 10.0;
-const _flingMaxIdleMicros = 100000;
+const _flingStopSpeed = 20.0;
+const _flingMaxIdleMicros = 80000;
 const _osmTiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 final Map<int, _WebSession> _sessions = {};
 int _lastSessionId = 0;
 
-/// The element holding a session's map, for the widget that displays it.
-web.HTMLElement? webMapElement(int sessionId) => _sessions[sessionId]?.element;
+/// Whether a position in the browser window is on a session's map.
+bool isOverWebMap(double x, double y) => _sessions.values.any((session) {
+  final area = session.element.getBoundingClientRect();
+  return x >= area.left && x < area.right && y >= area.top && y < area.bottom;
+});
+
+/// Moves a session's map into the element of the widget that displays it.
+void adoptWebMap(int sessionId, web.HTMLElement frame) =>
+    _sessions[sessionId]?.adopt(frame);
 
 Future<CreateNewSessionResponse> createNewMapSession({
   required MapInitConfig config,
@@ -209,7 +216,19 @@ class _WebSession {
   void _applySize() {
     element.style
       ..width = '${_size.width}px'
-      ..height = '${_size.height}px';
+      ..height = '${_size.height}px'
+      // Physical pixels, shown at their size in logical pixels.
+      ..transformOrigin = '0 0'
+      ..transform = 'scale(${1 / web.window.devicePixelRatio})';
+  }
+
+  void adopt(web.HTMLElement frame) {
+    element.style
+      ..position = 'absolute'
+      ..left = '0'
+      ..top = '0';
+    frame.appendChild(element);
+    map.triggerRepaint();
   }
 
   void resize(MapSize size) {

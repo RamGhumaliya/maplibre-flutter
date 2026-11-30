@@ -1,8 +1,9 @@
 /// Whether maps can be rendered on this platform.
 ///
-/// There is no browser renderer yet: show a placeholder instead of creating a
-/// map widget or controller.
-const bool isMapLibreSupported = false;
+/// Browsers draw maps with MapLibre GL JS, which the application serves from
+/// its `maplibre-gl/` folder.
+const bool isMapLibreSupported = true;
 
-/// Does nothing in the browser, so applications can call it unconditionally.
+/// There is nothing to prepare: the script loads with the first map, so a
+/// failure is reported by that map instead of stopping the application.
 Future<void> initMapLibre({String? cachePath}) async {}
