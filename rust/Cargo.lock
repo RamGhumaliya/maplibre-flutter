@@ -1739,7 +1739,7 @@ dependencies = [
 [[package]]
 name = "maplibre_native"
 version = "0.10.0"
-source = "git+https://github.com/shri-acha/maplibre-native-rs?rev=79515202477dae110532963e6d77e23aafdf0ae9#79515202477dae110532963e6d77e23aafdf0ae9"
+source = "git+https://github.com/shri-acha/maplibre-native-rs?rev=3d2e28a63dbf386017a41a882c8d5e4339b0cb30#3d2e28a63dbf386017a41a882c8d5e4339b0cb30"
 dependencies = [
  "cmake",
  "cxx",
@@ -3719,7 +3719,7 @@ dependencies = [
 [[package]]
 name = "webgpu-shim"
 version = "0.1.2"
-source = "git+https://github.com/shri-acha/maplibre-native-rs?rev=79515202477dae110532963e6d77e23aafdf0ae9#79515202477dae110532963e6d77e23aafdf0ae9"
+source = "git+https://github.com/shri-acha/maplibre-native-rs?rev=3d2e28a63dbf386017a41a882c8d5e4339b0cb30#3d2e28a63dbf386017a41a882c8d5e4339b0cb30"
 dependencies = [
  "bindgen",
  "cxx",
