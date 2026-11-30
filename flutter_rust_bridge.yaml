@@ -3,3 +3,4 @@ rust_root: rust/
 dart_output: lib/src/rust
 native_symbol_prefix: maplibre_flutter_
 auto_upgrade_dependency: false
+build_runner: false # The codegen task runs build_runner through rlutter.
