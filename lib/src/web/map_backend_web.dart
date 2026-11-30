@@ -166,6 +166,8 @@ class _WebSession {
             'maxPitch': maxPitch,
             // Flutter delivers the gestures.
             'interactive': false,
+            // MapLibre would also measure the element while it is hidden.
+            'trackResize': false,
             'pixelRatio': 1,
             'antialias': config.enableMultisampling,
           }.jsify()!
@@ -176,17 +178,32 @@ class _WebSession {
       'error',
       ((JSAny? error) => _log.warning('Map error', error.dartify())).toJS,
     );
-    map.on('moveend', ((JSAny? _) => _zoomTarget = null).toJS);
+    map.on(
+      'moveend',
+      ((JSAny? _) {
+        _zoomTarget = null;
+        _destination = null;
+      }).toJS,
+    );
+    _observer = web.ResizeObserver(((JSAny? _, JSAny? _) => _fit()).toJS)
+      ..observe(element);
   }
 
   final web.HTMLDivElement element = web.HTMLDivElement();
   late final JsMap map;
+  late final web.ResizeObserver _observer;
   final frames = rx.BehaviorSubject<RenderedMapFrame>();
   MapSize _size;
   final double _minZoom, _maxZoom;
   final String _background;
   BigInt _sequence = BigInt.zero;
   double? _zoomTarget;
+
+  /// Where the running camera animation ends.
+  WebCamera? _destination;
+
+  /// The element size the map was last matched to.
+  Size? _fitted;
   bool _destroyed = false;
 
   Offset _velocity = Offset.zero;
@@ -235,9 +252,26 @@ class _WebSession {
   void resize(MapSize size) {
     _size = size;
     _applySize();
-    // A hidden element measures as empty, which MapLibre would replace with a
-    // default size. It also watches the element, so it catches up when shown.
-    if (element.clientWidth > 0) map.resize();
+    _fit();
+  }
+
+  /// Matches the map to its element. A hidden element measures as empty, which
+  /// MapLibre would replace with a default size that stretches the picture, so
+  /// wait until it is shown.
+  void _fit() {
+    if (_destroyed) return;
+    final size = Size(
+      element.clientWidth.toDouble(),
+      element.clientHeight.toDouble(),
+    );
+    if (size.isEmpty || size == _fitted) return;
+    _fitted = size;
+    // A MapLibre camera animation restores the size it started with, so finish
+    // it before resizing.
+    final destination = _destination;
+    _stopAnimation();
+    map.resize();
+    if (destination != null) _jump(destination);
   }
 
   JSAny _style([Map<String, Object?>? raster]) => {
@@ -374,10 +408,13 @@ class _WebSession {
   void _jump(WebCamera camera) =>
       map.jumpTo(_options(camera).jsify()! as JSObject);
 
-  void _ease(WebCamera camera, int millis) => map.easeTo(
-    {..._options(camera), 'duration': millis, 'essential': true}.jsify()!
-        as JSObject,
-  );
+  void _ease(WebCamera camera, int millis) {
+    map.easeTo(
+      {..._options(camera), 'duration': millis, 'essential': true}.jsify()!
+          as JSObject,
+    );
+    _destination = camera;
+  }
 
   Map<String, Object> _options(WebCamera camera) => {
     'center': [camera.center.longitude, camera.center.latitude],
@@ -388,6 +425,7 @@ class _WebSession {
 
   void _stopAnimation() {
     _zoomTarget = null;
+    _destination = null;
     map.stop();
   }
 
@@ -447,6 +485,7 @@ class _WebSession {
 
   void destroy() {
     _destroyed = true;
+    _observer.disconnect();
     map.remove();
     element.remove();
     unawaited(frames.close());
