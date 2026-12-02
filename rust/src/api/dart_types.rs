@@ -138,6 +138,8 @@ pub struct RenderedMapFrame {
     pub sequence: u64,
     pub viewport: MapViewport,
     pub map_size: MapSize,
+    /// Texture to display for this viewport in a synchronized session.
+    pub texture_id: Option<i64>,
 }
 
 /// Physical size of the map in pixels.

@@ -7,6 +7,7 @@ import '../frb_generated.dart';
 import 'dart_types.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These functions are ignored because they are not marked as `pub`: `create_map_session`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `rendered_map_frames`
 
@@ -21,6 +22,14 @@ Future<CreateNewSessionResponse> createNewMapSession({
   required MapInitConfig config,
 }) =>
     RustLib.instance.api.crateApiMaplibreApiCreateNewMapSession(config: config);
+
+/// Creates a session whose frame stream supplies the texture ID and viewport
+/// together. The consumer must display the texture ID from each new frame.
+Future<CreateNewSessionResponse> createSynchronizedMapSession({
+  required MapInitConfig config,
+}) => RustLib.instance.api.crateApiMaplibreApiCreateSynchronizedMapSession(
+  config: config,
+);
 
 /// Triggers a map update and re-render.
 Future<void> requestMapRedraw({required int sessionId}) => RustLib.instance.api
@@ -115,7 +124,8 @@ Future<MapViewport?> getMapViewport({required int sessionId}) => RustLib
     .api
     .crateApiMaplibreApiGetMapViewport(sessionId: sessionId);
 
-/// Emits the viewport used for each completed texture render.
+/// Emits the viewport used for each completed texture render. For a
+/// synchronized session the frame also identifies the texture to display.
 ///
 /// The underlying watch channel keeps only the newest frame so Flutter cannot
 /// build up stale overlay updates while the map is moving.

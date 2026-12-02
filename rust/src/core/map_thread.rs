@@ -88,10 +88,10 @@ pub enum Command {
     Event(UserEvent),
     Redraw,
     /// Flutter acquired the queued texture; render the next camera position now.
-    FrameAcquired,
+    FrameAcquired(u64),
     /// Swaps in a texture of a new size and renders into it before replying.
     Resize {
-        texture: WgpuTexture,
+        textures: Vec<WgpuTexture>,
         size: MapSize,
         done: tokio::sync::oneshot::Sender<()>,
     },
@@ -125,7 +125,7 @@ impl MapThread {
     /// Spawns the thread and waits until the renderer and base style are ready.
     pub fn spawn(
         config: MapThreadConfig,
-        texture: WgpuTexture,
+        textures: Vec<WgpuTexture>,
         shared: Arc<Shared>,
     ) -> anyhow::Result<Self> {
         let (tx, rx) = mpsc::channel();
@@ -133,7 +133,7 @@ impl MapThread {
         let (ready_tx, ready_rx) = mpsc::sync_channel(1);
         std::thread::Builder::new()
             .name("maplibre-map".into())
-            .spawn(move || match MapState::new(config, texture, shared) {
+            .spawn(move || match MapState::new(config, textures, shared) {
                 Ok(state) => {
                     let _ = ready_tx.send(Ok(()));
                     state.run(rx, frame_wake);
@@ -154,10 +154,10 @@ impl MapThread {
             .map_err(|_| anyhow::anyhow!("map thread has stopped"))
     }
 
-    pub async fn resize(&self, texture: WgpuTexture, size: MapSize) -> anyhow::Result<()> {
+    pub async fn resize(&self, textures: Vec<WgpuTexture>, size: MapSize) -> anyhow::Result<()> {
         let (done, rx) = tokio::sync::oneshot::channel();
         self.send(Command::Resize {
-            texture,
+            textures,
             size,
             done,
         })?;
@@ -218,8 +218,11 @@ struct MapState {
     max_zoom: f64,
     camera_dirty: bool,
     size: MapSize,
-    texture: Option<WgpuTexture>,
-    retired: Option<WgpuTexture>,
+    textures: Vec<WgpuTexture>,
+    retired: Vec<WgpuTexture>,
+    /// Alternate texture IDs so the texture referenced by the previous Flutter
+    /// scene cannot acquire the pending image before its overlays are updated.
+    next_texture: usize,
     /// Invalidates callbacks from texture slots retired by a resize.
     frame_epoch: Arc<AtomicU64>,
     /// At most one frame may wait in Flutter's FIFO texture queue.
@@ -324,7 +327,7 @@ fn geo_layers_json(layer: u32, kind: GeoLayerKind) -> Vec<Value> {
 impl MapState {
     fn new(
         config: MapThreadConfig,
-        texture: WgpuTexture,
+        textures: Vec<WgpuTexture>,
         shared: Arc<Shared>,
     ) -> anyhow::Result<Self> {
         let mut builder = ImageRendererBuilder::new()
@@ -363,8 +366,9 @@ impl MapState {
             max_zoom: config.max_zoom.max(config.min_zoom),
             camera_dirty: false,
             size: config.size,
-            texture: Some(texture),
-            retired: None,
+            textures,
+            retired: Vec::new(),
+            next_texture: 0,
             frame_epoch: Arc::new(AtomicU64::new(0)),
             queued_frame: Arc::new(AtomicBool::new(false)),
             frame_wake: None,
@@ -396,15 +400,10 @@ impl MapState {
         let mut next_frame_at = Instant::now();
         'outer: loop {
             let mut frame_acquired = false;
-            let tick = if last_activity.elapsed() > IDLE_AFTER {
-                IDLE_TICK
-            } else {
-                ACTIVE_TICK
-            };
             match rx.recv_timeout(next_frame_at.saturating_duration_since(Instant::now())) {
                 Ok(command) => {
                     last_activity = Instant::now();
-                    frame_acquired |= matches!(command, Command::FrameAcquired);
+                    frame_acquired |= matches!(command, Command::FrameAcquired(_));
                     if !self.handle(command) {
                         break 'outer;
                     }
@@ -417,14 +416,16 @@ impl MapState {
             for _ in 0..128 {
                 let Ok(command) = rx.try_recv() else { break };
                 last_activity = Instant::now();
-                frame_acquired |= matches!(command, Command::FrameAcquired);
+                frame_acquired |= matches!(command, Command::FrameAcquired(_));
                 if !self.handle(command) {
                     break 'outer;
                 }
             }
 
             run_loop.tick();
-            if !frame_acquired && Instant::now() < next_frame_at {
+            let camera_can_render = self.camera_dirty && !self.queued_frame.load(Ordering::Acquire);
+            let now = Instant::now();
+            if !frame_acquired && !camera_can_render && now < next_frame_at {
                 continue;
             }
             if self.camera_dirty {
@@ -438,11 +439,12 @@ impl MapState {
                 self.render_frame();
             }
             self.report_frame_stats();
-            next_frame_at = if frame_acquired {
-                Instant::now() + tick
+            let tick = if last_activity.elapsed() > IDLE_AFTER {
+                IDLE_TICK
             } else {
-                (next_frame_at + tick).max(Instant::now())
+                ACTIVE_TICK
             };
+            next_frame_at = (now + tick).max(Instant::now());
         }
         debug!("map thread exiting");
     }
@@ -490,9 +492,13 @@ impl MapState {
             }
             Command::Event(event) => self.handle_event(event),
             Command::Redraw => self.needs_frame.store(true, Ordering::Release),
-            Command::FrameAcquired => {}
+            Command::FrameAcquired(epoch) => {
+                if self.frame_epoch.load(Ordering::Acquire) == epoch {
+                    self.retired.clear();
+                }
+            }
             Command::Resize {
-                texture,
+                textures,
                 size,
                 done,
             } => {
@@ -502,8 +508,10 @@ impl MapState {
                     width: size.width.max(1),
                     height: size.height.max(1),
                 });
-                self.retired = self.texture.replace(texture);
                 self.frame_epoch.fetch_add(1, Ordering::AcqRel);
+                self.retired.append(&mut self.textures);
+                self.textures = textures;
+                self.next_texture = 0;
                 self.queued_frame = Arc::new(AtomicBool::new(false));
                 self.apply_camera();
                 // The new texture must hold a frame before Flutter switches to it.
@@ -514,8 +522,8 @@ impl MapState {
                 let _ = done.send(());
             }
             Command::Shutdown(reply) => {
-                let textures = [self.texture.take(), self.retired.take()];
-                let _ = reply.send(textures.into_iter().flatten().collect());
+                self.textures.append(&mut self.retired);
+                let _ = reply.send(std::mem::take(&mut self.textures));
                 return false;
             }
         }
@@ -857,9 +865,8 @@ impl MapState {
             }
             return false;
         }
-        let Some(texture) = &self.texture else {
-            return true;
-        };
+        let texture = &self.textures[self.next_texture];
+        let texture_id = (self.textures.len() > 1).then(|| texture.texture_id());
         let frame = match texture.try_next_frame() {
             Ok(frame) => frame,
             Err(PluginError::Busy) => {
@@ -901,8 +908,11 @@ impl MapState {
             sequence: self.sequence.fetch_add(1, Ordering::Relaxed) + 1,
             viewport,
             map_size: self.size,
+            texture_id,
         };
-        self.present_frame(frame, source, metadata);
+        if self.present_frame(frame, source, metadata) {
+            self.next_texture = (self.next_texture + 1) % self.textures.len();
+        }
         true
     }
 
@@ -912,7 +922,7 @@ impl MapState {
         mut frame: WgpuTextureFrame,
         source: wgpu::Texture,
         metadata: RenderedMapFrame,
-    ) {
+    ) -> bool {
         let frames = self.shared.frames.clone();
         let frame_epoch = self.frame_epoch.clone();
         let queued_frame = self.queued_frame.clone();
@@ -931,26 +941,34 @@ impl MapState {
                     depth_or_array_layers: 1,
                 },
             );
-            // The shell executes this task when Flutter acquires this texture
-            // slot. Keep the overlay viewport with the image it describes.
             queued_frame.store(false, Ordering::Release);
             if frame_epoch.load(Ordering::Acquire) == epoch {
                 acquired_frames.fetch_add(1, Ordering::Relaxed);
-                frames.send_replace(Some(metadata));
+                if metadata.texture_id.is_none() {
+                    // Legacy clients display a single, self-updating texture.
+                    frames.send_replace(Some(metadata));
+                }
                 if let Some(frame_wake) = &frame_wake {
-                    let _ = frame_wake.send(Command::FrameAcquired);
+                    let _ = frame_wake.send(Command::FrameAcquired(epoch));
                 }
             }
         });
         if let Err(err) = rendered {
             error!("failed to record texture frame: {err:?}");
-            return;
+            return false;
         }
         self.queued_frame.store(true, Ordering::Release);
         if let Err(err) = frame.present() {
             self.queued_frame.store(false, Ordering::Release);
             error!("failed to present texture frame: {err:?}");
+            return false;
         }
+        if metadata.texture_id.is_some() {
+            // The pending slot belongs to a different texture ID from the
+            // displayed frame. Flutter can now switch to it with this viewport.
+            self.shared.frames.send_replace(Some(metadata));
+        }
+        true
     }
 
     fn report_frame_stats(&mut self) {

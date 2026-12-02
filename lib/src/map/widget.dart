@@ -54,7 +54,7 @@ class MapLibreMapWidget extends StatefulWidget {
   /// Called when the map is tapped
   final void Function(double x, double y)? onTap;
 
-  /// Fires at most once per 30 ms to avoid flooding the Rust FFI layer.
+  /// Called when the viewport for a new map texture frame is available.
   final void Function(MapViewport viewport)? onViewportChanged;
 
   const MapLibreMapWidget._({
@@ -177,18 +177,11 @@ class _MapLibreMapWidgetState extends State<MapLibreMapWidget> {
         });
       }
     });
-    widget.controller.textureIdListenable.addListener(_handleTextureIdChanged);
     viewportSubscription = widget.controller.renderedViewportStream.listen((
       vp,
     ) {
       if (mounted) widget.onViewportChanged?.call(vp);
     });
-  }
-
-  void _handleTextureIdChanged() {
-    if (mounted) {
-      setState(() {});
-    }
   }
 
   Future<void> _sendPanEvent(
@@ -316,11 +309,18 @@ class _MapLibreMapWidgetState extends State<MapLibreMapWidget> {
     );
   }
 
-  Widget _buildMapWidget(int textureId) {
+  Widget _buildMapWidget() {
     Widget mapContent = Stack(
       children: [
         // The actual map texture
-        Positioned.fill(child: Texture(textureId: textureId)),
+        Positioned.fill(
+          child: ValueListenableBuilder<int?>(
+            valueListenable: widget.controller.textureIdListenable,
+            builder: (context, textureId, _) => textureId == null
+                ? _buildLoadingWidget('Preparing texture...')
+                : Texture(textureId: textureId),
+          ),
+        ),
         // Geo-anchored widgets from LayerController
         ListenableBuilder(
           listenable: widget.controller.layerController.overlaysRevision,
@@ -665,13 +665,7 @@ class _MapLibreMapWidgetState extends State<MapLibreMapWidget> {
         return _buildErrorWidget('Map encountered an error');
 
       case MapLibreMapState.ready:
-        final textureId = widget.controller.textureId;
-        if (textureId != null) {
-          // Future.microtask(() async => await widget.controller.requestRedraw());
-          return _buildMapWidget(textureId);
-        } else {
-          return _buildLoadingWidget('Preparing texture...');
-        }
+        return _buildMapWidget();
 
       case MapLibreMapState.stopped:
         return const Center(
@@ -687,9 +681,6 @@ class _MapLibreMapWidgetState extends State<MapLibreMapWidget> {
     }
 
     resizeTimer?.cancel();
-    widget.controller.textureIdListenable.removeListener(
-      _handleTextureIdChanged,
-    );
     super.dispose();
 
     Future.microtask(() async {
@@ -723,7 +714,6 @@ class _MapLibreMapFromConfig extends StatefulWidget {
   final FocusNode? focusNode;
   final void Function(double x, double y)? onTap;
 
-  /// Called when the map is tapped
   final void Function(MapViewport viewport)? onViewportChanged;
 
   const _MapLibreMapFromConfig({
@@ -792,6 +782,7 @@ class _MapLibreMapFromConfigState extends State<_MapLibreMapFromConfig> {
           enableKeyboard: widget.enableKeyboard,
           focusNode: widget.focusNode,
           onTap: widget.onTap,
+          onViewportChanged: widget.onViewportChanged,
           child: widget.child,
         );
       },

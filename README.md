@@ -143,6 +143,13 @@ its bridge initialization, DTO conversion and Dart adapters. Disabling the
 feature excludes MapLibre's generated FRB dispatcher and sink-based frame
 stream entrypoint. `rendered_map_frames(session_id)` instead returns a Tokio
 watch receiver that the application can adapt to its own generated sink.
+
+For synchronized Flutter overlays in a consuming application, create the session with
+`create_synchronized_map_session` and apply each frame's `texture_id` and
+`viewport` in the same Flutter update. The standard Dart controller handles
+this automatically; custom texture widgets using it should listen to
+`textureIdListenable`, since the active texture ID changes as frames arrive.
+
 Other map APIs and Rust models remain available. FRB remains a Rust dependency
 for the API annotations and supporting types; disabling `standalone-frb` does
 not remove FRB from the dependency graph. The consuming application generates
