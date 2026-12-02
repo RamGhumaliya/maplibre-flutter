@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:logging/logging.dart';
 import 'package:web/web.dart' as web;
@@ -38,6 +39,61 @@ extension type JsMap._(JSObject _) implements JSObject {
   external void resize();
   external void triggerRepaint();
   external void remove();
+  external void addSource(String id, JSObject source);
+  external JsGeoJsonSource? getSource(String id);
+  external void addLayer(JSObject layer);
+}
+
+extension type JsGeoJsonSource._(JSObject _) implements JSObject {
+  external void setData(JSAny data);
+}
+
+/// The camera of `rust/camera_web`, loaded with [loadMapLibreJs].
+@JS('maplibreCamera.WebCamera')
+extension type JsCamera._(JSObject _) implements JSObject {
+  external factory JsCamera(double latitude, double longitude, double zoom);
+
+  external double get latitude;
+  external double get longitude;
+  external double get zoom;
+  external set zoom(double value);
+  external double get bearing;
+  external set bearing(double value);
+  external double get pitch;
+  external set pitch(double value);
+  external void pan(
+    double dx,
+    double dy,
+    double px,
+    double py,
+    double width,
+    double height,
+  );
+  @JS('zoom_to')
+  external void zoomTo(
+    double zoom,
+    double px,
+    double py,
+    double width,
+    double height,
+  );
+  @JS('rotate_by')
+  external void rotateBy(
+    double degrees,
+    double px,
+    double py,
+    double width,
+    double height,
+  );
+  @JS('pitch_by')
+  external void pitchBy(double degrees);
+  external JSArray<JSNumber> viewport(double width, double height);
+  external JSArray<JSNumber> unproject(
+    double px,
+    double py,
+    double width,
+    double height,
+  );
 }
 
 extension type JsLngLat._(JSObject _) implements JSObject {
@@ -58,7 +114,34 @@ Future<void> loadMapLibreJs() async {
       rethrow;
     }
   }
+  try {
+    await (_cameraLoading ??= _loadCamera());
+  } catch (_) {
+    _cameraLoading = null;
+    rethrow;
+  }
   _supportRightToLeftText();
+}
+
+Future<void>? _cameraLoading;
+
+/// Loads the WebAssembly camera, which sits next to MapLibre GL JS. Its
+/// JavaScript is an ES module; it is published as `maplibreCamera` so that
+/// [JsCamera] can reach it.
+Future<void> _loadCamera() async {
+  final url = web.URL('$_assets/maplibre_camera_web.js', web.document.baseURI);
+  final module = await importModule(url.href.toJS).toDart;
+  globalContext['maplibreCamera'] = module;
+  final wasm = web.URL(
+    '$_assets/maplibre_camera_web_bg.wasm',
+    web.document.baseURI,
+  );
+  await module
+      .callMethod<JSPromise<JSAny?>>(
+        'default'.toJS,
+        {'module_or_path': wasm.href}.jsify(),
+      )
+      .toDart;
 }
 
 /// MapLibre GL JS draws Hebrew and Arabic backwards without its text plugin,

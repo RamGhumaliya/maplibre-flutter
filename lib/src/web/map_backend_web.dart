@@ -77,42 +77,155 @@ Future<void> addSessionLayer({
 Future<int> addPointFeatureLayer({
   required int sessionId,
   required List<Point> initialPoints,
-}) => _noFeatureLayers();
+}) async {
+  final session = _session(sessionId);
+  final layer = session.addGeoLayer(_GeoKind.point);
+  for (final point in initialPoints) {
+    session.addGeoFeature(layer, _GeoKind.point, _pointFeature(point));
+  }
+  return layer;
+}
 
 Future<int> addPolygonFeatureLayer({
   required int sessionId,
   required List<Polygon> initialPolygons,
-}) => _noFeatureLayers();
+}) async {
+  final session = _session(sessionId);
+  final layer = session.addGeoLayer(_GeoKind.polygon);
+  for (final polygon in initialPolygons) {
+    session.addGeoFeature(layer, _GeoKind.polygon, _polygonFeature(polygon));
+  }
+  return layer;
+}
 
 Future<int> addPointToLayer({
   required int sessionId,
   required int layerId,
   required Point point,
-}) => _noFeatureLayers();
+}) async => _session(
+  sessionId,
+).addGeoFeature(layerId, _GeoKind.point, _pointFeature(point));
 
 Future<int> addPolygonToLayer({
   required int sessionId,
   required int layerId,
   required Polygon polygon,
-}) => _noFeatureLayers();
+}) async => _session(
+  sessionId,
+).addGeoFeature(layerId, _GeoKind.polygon, _polygonFeature(polygon));
 
 Future<bool> removePointFromLayer({
   required int sessionId,
   required int layerId,
   required int index,
-}) => _noFeatureLayers();
+}) async =>
+    _session(sessionId).removeGeoFeature(layerId, _GeoKind.point, index);
 
 Future<bool> removePolygonFromLayer({
   required int sessionId,
   required int layerId,
   required int index,
-}) => _noFeatureLayers();
+}) async =>
+    _session(sessionId).removeGeoFeature(layerId, _GeoKind.polygon, index);
 
-Future<Never> _noFeatureLayers() => Future.error(
-  UnsupportedError(
-    'Feature layers are not available in browsers; use the overlay widgets',
-  ),
-);
+enum _GeoKind { point, polygon }
+
+/// Same drawing as the native renderer: polygons are a fill with an outline,
+/// points are circles with the style size as their diameter.
+Map<String, Object>? _polygonFeature(Polygon polygon) {
+  if (polygon.points.length < 3) return null;
+  final ring = [
+    for (final p in polygon.points) [p.longitude, p.latitude],
+  ];
+  return {
+    'type': 'Feature',
+    'geometry': {
+      'type': 'Polygon',
+      'coordinates': [
+        [...ring, ring.first],
+      ],
+    },
+    'properties': {
+      'fill': _cssColor(polygon.style.fillColor),
+      'stroke': _cssColor(polygon.style.strokeColor),
+      'stroke_width': polygon.style.strokeWidth,
+    },
+  };
+}
+
+Map<String, Object> _pointFeature(Point point) => {
+  'type': 'Feature',
+  'geometry': {
+    'type': 'Point',
+    'coordinates': [point.coordinate.longitude, point.coordinate.latitude],
+  },
+  'properties': {
+    'color': _cssColor(point.style.fillColor),
+    'size': point.style.size,
+  },
+};
+
+List<Map<String, Object>> _geoStyleLayers(String source, _GeoKind kind) =>
+    switch (kind) {
+      _GeoKind.polygon => [
+        {
+          'id': '$source-fill',
+          'type': 'fill',
+          'source': source,
+          'paint': {
+            'fill-color': [
+              'to-color',
+              ['get', 'fill'],
+            ],
+          },
+        },
+        {
+          'id': '$source-line',
+          'type': 'line',
+          'source': source,
+          'layout': {'line-join': 'round'},
+          'paint': {
+            'line-color': [
+              'to-color',
+              ['get', 'stroke'],
+            ],
+            'line-width': [
+              'to-number',
+              ['get', 'stroke_width'],
+            ],
+          },
+        },
+      ],
+      _GeoKind.point => [
+        {
+          'id': '$source-circle',
+          'type': 'circle',
+          'source': source,
+          'paint': {
+            'circle-color': [
+              'to-color',
+              ['get', 'color'],
+            ],
+            'circle-radius': [
+              '/',
+              [
+                'to-number',
+                ['get', 'size'],
+              ],
+              2,
+            ],
+          },
+        },
+      ],
+    };
+
+class _GeoLayer {
+  _GeoLayer(this.kind);
+
+  final _GeoKind kind;
+  final features = <int, Map<String, Object>>{};
+  var nextId = 0;
+}
 
 Future<MapViewport?> getMapViewport({required int sessionId}) async =>
     _sessions[sessionId]?.viewport;
@@ -169,11 +282,17 @@ class _WebSession {
             // MapLibre would also measure the element while it is hidden.
             'trackResize': false,
             'pixelRatio': 1,
-            'antialias': config.enableMultisampling,
           }.jsify()!
           as JSObject,
     );
     map.on('render', ((JSAny? _) => _publish()).toJS);
+    map.on(
+      'style.load',
+      ((JSAny? _) {
+        _styleReady = true;
+        _syncGeoLayers();
+      }).toJS,
+    );
     map.on(
       'error',
       ((JSAny? error) => _log.warning('Map error', error.dartify())).toJS,
@@ -318,18 +437,85 @@ class _WebSession {
               ? style.toJS
               : (jsonDecode(style) as Object).jsify()!,
         );
-      case LayerConfig_PolygonLayer() || LayerConfig_PointLayer():
-        throw UnsupportedError(
-          'Feature layers are not available in browsers; use the overlay widgets',
-        );
+      case LayerConfig_PolygonLayer(:final features):
+        final id = addGeoLayer(_GeoKind.polygon);
+        for (final polygon in features) {
+          addGeoFeature(id, _GeoKind.polygon, _polygonFeature(polygon));
+        }
+      case LayerConfig_PointLayer(:final features):
+        final id = addGeoLayer(_GeoKind.point);
+        for (final point in features) {
+          addGeoFeature(id, _GeoKind.point, _pointFeature(point));
+        }
       case LayerConfig_WidgetLayer():
         break;
     }
   }
 
-  /// Replace the whole style, so no earlier sources remain underneath.
-  void _setStyle(JSAny style) =>
-      map.setStyle(style, {'diff': false}.jsify()! as JSObject);
+  /// Replace the whole style, so no earlier sources remain underneath. The
+  /// feature layers are drawn again once the new style has loaded.
+  void _setStyle(JSAny style) {
+    _styleReady = false;
+    map.setStyle(style, {'diff': false}.jsify()! as JSObject);
+  }
+
+  final _geoLayers = <int, _GeoLayer>{};
+  var _lastGeoLayer = 0;
+  var _styleReady = false;
+
+  int addGeoLayer(_GeoKind kind) {
+    final id = ++_lastGeoLayer;
+    _geoLayers[id] = _GeoLayer(kind);
+    _syncGeoLayer(id);
+    return id;
+  }
+
+  /// Returns the feature's id; a feature that cannot be drawn still gets one,
+  /// as on native.
+  int addGeoFeature(int layerId, _GeoKind kind, Map<String, Object>? feature) {
+    final layer =
+        _geoLayers[layerId] ?? (throw StateError('Layer $layerId not found'));
+    if (layer.kind != kind) throw StateError('Layer $layerId type mismatch');
+    final id = layer.nextId++;
+    if (feature != null) layer.features[id] = feature;
+    _syncGeoLayer(layerId);
+    return id;
+  }
+
+  bool removeGeoFeature(int layerId, _GeoKind kind, int featureId) {
+    final layer =
+        _geoLayers[layerId] ?? (throw StateError('Layer $layerId not found'));
+    if (layer.kind != kind) throw StateError('Layer $layerId type mismatch');
+    if (layer.features.remove(featureId) == null) return false;
+    _syncGeoLayer(layerId);
+    return true;
+  }
+
+  /// Draws a feature layer's current features, creating its source and style
+  /// layers on first use.
+  void _syncGeoLayer(int id) {
+    if (!_styleReady) return;
+    final layer = _geoLayers[id]!;
+    final source = 'geo-$id';
+    final data = {
+      'type': 'FeatureCollection',
+      'features': layer.features.values.toList(),
+    }.jsify()!;
+    final existing = map.getSource(source);
+    if (existing != null) {
+      existing.setData(data);
+      return;
+    }
+    map.addSource(
+      source,
+      {'type': 'geojson', 'data': data}.jsify()! as JSObject,
+    );
+    for (final style in _geoStyleLayers(source, layer.kind)) {
+      map.addLayer(style.jsify()! as JSObject);
+    }
+  }
+
+  void _syncGeoLayers() => _geoLayers.keys.forEach(_syncGeoLayer);
 
   void handle(UserEvent event) {
     switch (event) {

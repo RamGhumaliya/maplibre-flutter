@@ -1,8 +1,13 @@
 ## Unreleased
 
 - Support the web target with MapLibre GL JS behind the same widgets,
-  controller and overlays. Applications serve its files, including the right to
-  left text plugin, from `maplibre-gl/`.
+  controller and overlays, including the point and polygon feature layers.
+  Applications serve its files, including the right to left text plugin and
+  the WebAssembly camera (`task web.camera`), from `maplibre-gl/`.
+
+- Move the camera and projection maths into the `maplibre_camera` crate, which
+  the native renderer uses and browsers run as WebAssembly, so both platforms
+  share one implementation.
 
 - Add `MapLibrePathProjection` for camera-clipped polygon and polyline paths.
   Prevent behind-camera vertices from drawing stray diagonal edges in tilted
