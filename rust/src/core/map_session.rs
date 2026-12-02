@@ -34,6 +34,7 @@ pub struct MapSession {
     thread: MapThread,
     shared: Arc<Shared>,
     texture_id: Mutex<i64>,
+    synchronized: bool,
     managed_layers: Mutex<HashMap<u32, ManagedLayer>>,
     next_layer_id: AtomicU32,
     is_alive: AtomicBool,
@@ -41,8 +42,16 @@ pub struct MapSession {
 
 impl MapSession {
     pub async fn new(config: MapInitConfig) -> anyhow::Result<Arc<MapSession>> {
+        Self::with_synchronized_frames(config, false).await
+    }
+
+    pub(crate) async fn with_synchronized_frames(
+        config: MapInitConfig,
+        synchronized: bool,
+    ) -> anyhow::Result<Arc<MapSession>> {
         let session_id = create_new_session();
-        let (texture, texture_id) = create_flutter_texture(config.map_size)?;
+        let textures = create_session_textures(config.map_size, synchronized)?;
+        let texture_id = textures[0].texture_id();
         let (frames, _) = tokio::sync::watch::channel(None);
         let shared = Arc::new(Shared {
             viewport: Mutex::new(None),
@@ -60,7 +69,7 @@ impl MapSession {
                 background: config.background_color,
                 cache_path: TILE_CACHE_PATH.read().as_ref().map(Into::into),
             },
-            texture,
+            textures,
             shared.clone(),
         )?;
 
@@ -69,6 +78,7 @@ impl MapSession {
             thread,
             shared,
             texture_id: Mutex::new(texture_id),
+            synchronized,
             managed_layers: Mutex::new(HashMap::new()),
             next_layer_id: AtomicU32::new(0),
             is_alive: AtomicBool::new(true),
@@ -317,8 +327,9 @@ impl MapSession {
             "Resizing session {} to {}x{}",
             self.session_id, new_size.width, new_size.height
         );
-        let (texture, texture_id) = create_flutter_texture(new_size)?;
-        self.thread.resize(texture, new_size).await?;
+        let textures = create_session_textures(new_size, self.synchronized)?;
+        let texture_id = textures[0].texture_id();
+        self.thread.resize(textures, new_size).await?;
         *self.texture_id.lock() = texture_id;
         Ok(texture_id)
     }
@@ -329,6 +340,13 @@ impl MapSession {
         self.managed_layers.lock().clear();
         self.thread.shutdown().await
     }
+}
+
+fn create_session_textures(size: MapSize, synchronized: bool) -> anyhow::Result<Vec<WgpuTexture>> {
+    let count = if synchronized { 2 } else { 1 };
+    (0..count)
+        .map(|_| create_flutter_texture(size).map(|(texture, _)| texture))
+        .collect()
 }
 
 fn polygon_feature(polygon: &Polygon) -> Option<Value> {

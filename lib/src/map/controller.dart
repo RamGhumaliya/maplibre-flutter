@@ -31,6 +31,7 @@ enum MapLibreMapState {
 /// Controller for managing a MapLibre map instance
 class MapLibreMapController {
   MapSize _size;
+  MapSize _requestedSize;
   MapSize get size => _size;
   final MapInitConfig config;
 
@@ -40,14 +41,15 @@ class MapLibreMapController {
 
   final int sessionId;
   final rx.BehaviorSubject<MapLibreMapState> _stateBroadcast;
-  final _renderedCamera = rx.BehaviorSubject<MapLibreCamera>();
+  // Notify custom overlays in the same Dart turn as the texture ID change.
+  final _renderedCamera = rx.BehaviorSubject<MapLibreCamera>(sync: true);
   StreamSubscription<RenderedMapFrame>? _renderedFrameSub;
   BigInt _lastRenderedFrameSequence = BigInt.zero;
   Future<void> _eventQueue = Future<void>.value();
   int _queuedOperations = 0;
   bool _running = false;
   int _cameraOperation = 0;
-  late final ValueNotifier<int?> _textureId;
+  final ValueNotifier<int?> _textureId = ValueNotifier<int?>(null);
 
   MapLibreMapController._({
     required MapSize size,
@@ -55,11 +57,10 @@ class MapLibreMapController {
     required this.layers,
     required this.sessionId,
     required rx.BehaviorSubject<MapLibreMapState> stateBroadcast,
-    required int textureId,
   }) : _size = size,
+       _requestedSize = config.mapSize,
        _stateBroadcast = stateBroadcast {
     layerController = LayerController(sessionId: sessionId, layers: layers);
-    _textureId = ValueNotifier<int?>(textureId);
   }
 
   /// Stream of map state changes
@@ -68,7 +69,7 @@ class MapLibreMapController {
   /// Current map state
   MapLibreMapState get currentState => _stateBroadcast.value;
 
-  /// Viewports that produced completed native texture frames.
+  /// Viewports paired with the current [textureId].
   Stream<MapViewport> get renderedViewportStream =>
       renderedCameraStream.map((camera) => camera.viewport);
 
@@ -78,7 +79,8 @@ class MapLibreMapController {
   /// The latest completed frame, or null before the first frame is rendered.
   MapLibreCamera? get renderedCamera => _renderedCamera.valueOrNull;
 
-  /// Texture ID for rendering (null if not ready)
+  /// Texture ID for rendering (null until the first frame is ready).
+  /// This can change with each frame; use [textureIdListenable] to follow it.
   int? get textureId => _textureId.value;
 
   ValueListenable<int?> get textureIdListenable => _textureId;
@@ -94,7 +96,9 @@ class MapLibreMapController {
   }) async {
     try {
       // Create the map instance
-      final newSessionResp = await rlib.createNewMapSession(config: config);
+      final newSessionResp = await rlib.createSynchronizedMapSession(
+        config: config,
+      );
 
       // Create state broadcast
       final stateBroadcast = rx.BehaviorSubject<MapLibreMapState>.seeded(
@@ -107,7 +111,6 @@ class MapLibreMapController {
         layers: layers,
         sessionId: newSessionResp.sessionId,
         stateBroadcast: stateBroadcast,
-        textureId: newSessionResp.textureId,
       );
 
       for (final layer in layers) {
@@ -141,7 +144,9 @@ class MapLibreMapController {
               return;
             }
             _lastRenderedFrameSequence = frame.sequence;
+            _size = frame.mapSize;
             layerController.updateViewport(frame.viewport, frame.mapSize);
+            _textureId.value = frame.textureId;
             _renderedCamera.add(
               MapLibreCamera(
                 viewport: frame.viewport,
@@ -301,20 +306,13 @@ class MapLibreMapController {
 
     _queuedOperations++;
     final next = _eventQueue.then((_) async {
-      if (newSize == _size) {
+      if (newSize == _requestedSize) {
         return;
       }
 
       try {
-        final newTextureId = await rlib.resizeSession(
-          sessionId: sessionId,
-          newSize: newSize,
-        );
-        if (!_running) {
-          return;
-        }
-        _textureId.value = newTextureId;
-        _size = newSize;
+        await rlib.resizeSession(sessionId: sessionId, newSize: newSize);
+        _requestedSize = newSize;
       } catch (e) {
         _log.severe('Error resizing map', e);
       }

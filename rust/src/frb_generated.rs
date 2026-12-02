@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.14.0-beta.2";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -810339278;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1097476123;
 
 // Section: executor
 
@@ -288,6 +288,44 @@ fn wire__crate__api__maplibre_api__create_new_map_session_impl(
                     (move || async move {
                         let output_ok =
                             crate::api::maplibre_api::create_new_map_session(api_config).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__maplibre_api__create_synchronized_map_session_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "create_synchronized_map_session",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_config = <crate::api::dart_types::MapInitConfig>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::maplibre_api::create_synchronized_map_session(api_config)
+                                .await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1308,6 +1346,17 @@ impl SseDecode for Option<String> {
     }
 }
 
+impl SseDecode for Option<i64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<i64>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::dart_types::MapViewport> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1388,10 +1437,12 @@ impl SseDecode for crate::api::dart_types::RenderedMapFrame {
         let mut var_sequence = <u64>::sse_decode(deserializer);
         let mut var_viewport = <crate::api::dart_types::MapViewport>::sse_decode(deserializer);
         let mut var_mapSize = <crate::api::dart_types::MapSize>::sse_decode(deserializer);
+        let mut var_textureId = <Option<i64>>::sse_decode(deserializer);
         return crate::api::dart_types::RenderedMapFrame {
             sequence: var_sequence,
             viewport: var_viewport,
             map_size: var_mapSize,
+            texture_id: var_textureId,
         };
     }
 }
@@ -1582,76 +1633,82 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        7 => {
+        7 => wire__crate__api__maplibre_api__create_synchronized_map_session_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        8 => {
             wire__crate__api__maplibre_api__destroy_session_impl(port, ptr, rust_vec_len, data_len)
         }
-        10 => {
+        11 => {
             wire__crate__api__maplibre_api__get_map_viewport_impl(port, ptr, rust_vec_len, data_len)
         }
-        12 => wire__crate__api__maplibre_api__init_maplibre_flutter_impl(
+        13 => wire__crate__api__maplibre_api__init_maplibre_flutter_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        13 => wire__crate__api__dart_types__map_libre_color_default_impl(
+        14 => wire__crate__api__dart_types__map_libre_color_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        14 => wire__crate__api__maplibre_api__maplibre_flutter_init_impl(
+        15 => wire__crate__api__maplibre_api__maplibre_flutter_init_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        15 => wire__crate__api__maplibre_api__mark_session_alive_impl(
+        16 => wire__crate__api__maplibre_api__mark_session_alive_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        16 => wire__crate__api__dart_types__polygon_style_default_impl(
+        17 => wire__crate__api__dart_types__polygon_style_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        17 => wire__crate__api__maplibre_api__remove_point_from_layer_impl(
+        18 => wire__crate__api__maplibre_api__remove_point_from_layer_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        18 => wire__crate__api__maplibre_api__remove_polygon_from_layer_impl(
+        19 => wire__crate__api__maplibre_api__remove_polygon_from_layer_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        19 => wire__crate__api__maplibre_api__replace_polygon_layer_impl(
+        20 => wire__crate__api__maplibre_api__replace_polygon_layer_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        20 => wire__crate__api__maplibre_api__request_map_redraw_impl(
+        21 => wire__crate__api__maplibre_api__request_map_redraw_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        21 => {
+        22 => {
             wire__crate__api__maplibre_api__resize_session_impl(port, ptr, rust_vec_len, data_len)
         }
-        23 => wire__crate__api__maplibre_api__set_tile_cache_path_impl(
+        24 => wire__crate__api__maplibre_api__set_tile_cache_path_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        24 => wire__crate__api__maplibre_api__stream_rendered_map_frames_impl(
+        25 => wire__crate__api__maplibre_api__stream_rendered_map_frames_impl(
             port,
             ptr,
             rust_vec_len,
@@ -1669,18 +1726,20 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        8 => wire__crate__api__dart_types__geo_location_points_to_screen_impl(
+        9 => wire__crate__api__dart_types__geo_location_points_to_screen_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        9 => wire__crate__api__dart_types__geo_location_to_screen_impl(ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__maplibre_api__handle_event_for_session_impl(
+        10 => {
+            wire__crate__api__dart_types__geo_location_to_screen_impl(ptr, rust_vec_len, data_len)
+        }
+        12 => wire__crate__api__maplibre_api__handle_event_for_session_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        22 => wire__crate__api__dart_types__screen_location_to_geographical_impl(
+        23 => wire__crate__api__dart_types__screen_location_to_geographical_impl(
             ptr,
             rust_vec_len,
             data_len,
@@ -2076,6 +2135,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::dart_types::RenderedMapFrame 
             self.sequence.into_into_dart().into_dart(),
             self.viewport.into_into_dart().into_dart(),
             self.map_size.into_into_dart().into_dart(),
+            self.texture_id.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2514,6 +2574,16 @@ impl SseEncode for Option<String> {
     }
 }
 
+impl SseEncode for Option<i64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <i64>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::dart_types::MapViewport> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2572,6 +2642,7 @@ impl SseEncode for crate::api::dart_types::RenderedMapFrame {
         <u64>::sse_encode(self.sequence, serializer);
         <crate::api::dart_types::MapViewport>::sse_encode(self.viewport, serializer);
         <crate::api::dart_types::MapSize>::sse_encode(self.map_size, serializer);
+        <Option<i64>>::sse_encode(self.texture_id, serializer);
     }
 }
 

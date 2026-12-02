@@ -539,18 +539,26 @@ class RenderedMapFrame {
   final MapViewport viewport;
   final MapSize mapSize;
 
+  /// Texture to display for this viewport in a synchronized session.
+  final PlatformInt64? textureId;
+
   const RenderedMapFrame({
     required this.sequence,
     required this.viewport,
     required this.mapSize,
+    this.textureId,
   });
 
   @override
   String toString() =>
-      'RenderedMapFrame(sequence: $sequence, viewport: $viewport, mapSize: $mapSize)';
+      'RenderedMapFrame(sequence: $sequence, viewport: $viewport, mapSize: $mapSize, textureId: $textureId)';
 
   @override
-  int get hashCode => sequence.hashCode ^ viewport.hashCode ^ mapSize.hashCode;
+  int get hashCode =>
+      sequence.hashCode ^
+      viewport.hashCode ^
+      mapSize.hashCode ^
+      textureId.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -559,7 +567,8 @@ class RenderedMapFrame {
           runtimeType == other.runtimeType &&
           sequence == other.sequence &&
           viewport == other.viewport &&
-          mapSize == other.mapSize;
+          mapSize == other.mapSize &&
+          textureId == other.textureId;
 }
 
 /// Flutter/Screen with x and y coordinates.

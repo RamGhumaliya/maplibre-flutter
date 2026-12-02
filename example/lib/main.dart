@@ -108,17 +108,6 @@ class _MapLibreMapPageState extends State<MapLibreMapPage> {
     super.dispose();
   }
 
-  Future<void> _refreshViewport() async {
-    final vp = await _controller?.getViewport();
-    if (vp == null || !mounted) return;
-    _polygonEditor.updateViewport(vp);
-    _polygonDrawer.updateViewport(vp);
-    _controller?.layerController.updateViewport(
-      vp,
-      _controller?.size ?? _kMapSize,
-    );
-  }
-
   Future<void> _switchLayer(LayerConfig newLayer) async {
     setState(() {
       _layerReady = false;
@@ -205,20 +194,14 @@ class _MapLibreMapPageState extends State<MapLibreMapPage> {
         ),
       );
     }
-
-    await _refreshViewport();
   }
 
   Future<void> _addFeatureAtScreenPos(Offset off, Size size) async {
     final features = _features;
     if (features == null || !_layerReady) return;
 
-    final viewport = await _controller?.getViewport();
-    if (viewport == null || !mounted) return;
-
-    final vp = viewport;
-    _polygonEditor.updateViewport(vp);
-    _polygonDrawer.updateViewport(vp);
+    final vp = _controller?.layerController.viewportBounds;
+    if (vp == null) return;
 
     if (_showClusters && _clusterController.wasClusterTappedOnPointerDown) {
       return;
@@ -589,14 +572,10 @@ class _MapLibreMapPageState extends State<MapLibreMapPage> {
                             layers: const [],
                             enableKeyboard: true,
                             autoDispose: false,
-                            onViewportChanged: (vp) async {
+                            onViewportChanged: (vp) {
                               if (!mounted) return;
                               _polygonEditor.updateViewport(vp);
                               _polygonDrawer.updateViewport(vp);
-                              _controller?.layerController.updateViewport(
-                                vp,
-                                _controller?.size ?? _kMapSize,
-                              );
                             },
                             child: Stack(
                               children: [
