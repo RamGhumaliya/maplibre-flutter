@@ -158,6 +158,22 @@ pub async fn add_point_to_layer(
     session.add_point_to_layer(layer_id, point).await
 }
 
+/// Replaces a polygon layer's entire ordered collection. Invalidates old feature IDs.
+pub async fn replace_polygon_layer(
+    session_id: SessionID,
+    layer_id: u32,
+    polygons: Vec<Polygon>,
+) -> anyhow::Result<()> {
+    let session = {
+        SESSIONS
+            .lock()
+            .get(&session_id)
+            .ok_or_else(|| anyhow::anyhow!("Session {} not found", session_id))?
+            .clone()
+    };
+    session.replace_polygon_layer(layer_id, &polygons)
+}
+
 pub async fn add_polygon_to_layer(
     session_id: SessionID,
     layer_id: u32,

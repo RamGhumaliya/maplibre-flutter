@@ -70,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get nativeSymbolPrefix => 'maplibre_flutter_';
 
   @override
-  int get rustContentHash => 43915171;
+  int get rustContentHash => -810339278;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -160,6 +160,12 @@ abstract class RustLibApi extends BaseApi {
     required int sessionId,
     required int layerId,
     required int index,
+  });
+
+  Future<void> crateApiMaplibreApiReplacePolygonLayer({
+    required int sessionId,
+    required int layerId,
+    required List<Polygon> polygons,
   });
 
   Future<void> crateApiMaplibreApiRequestMapRedraw({required int sessionId});
@@ -860,6 +866,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<void> crateApiMaplibreApiReplacePolygonLayer({
+    required int sessionId,
+    required int layerId,
+    required List<Polygon> polygons,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          try {
+            sse_encode_u_32(sessionId, serializer);
+            sse_encode_u_32(layerId, serializer);
+            sse_encode_list_polygon(polygons, serializer);
+          } catch (_) {
+            serializer.dispose();
+            rethrow;
+          }
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiMaplibreApiReplacePolygonLayerConstMeta,
+        argValues: [sessionId, layerId, polygons],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMaplibreApiReplacePolygonLayerConstMeta =>
+      const TaskConstMeta(
+        debugName: "replace_polygon_layer",
+        argNames: ["sessionId", "layerId", "polygons"],
+      );
+
+  @override
   Future<void> crateApiMaplibreApiRequestMapRedraw({required int sessionId}) {
     return handler.executeNormal(
       NormalTask(
@@ -874,7 +922,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 20,
             port: port_,
           );
         },
@@ -914,7 +962,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 21,
             port: port_,
           );
         },
@@ -955,7 +1003,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             serializer.dispose();
             rethrow;
           }
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_geo_location,
@@ -989,7 +1037,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 23,
             port: port_,
           );
         },
@@ -1027,7 +1075,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 23,
+              funcId: 24,
               port: port_,
             );
           },

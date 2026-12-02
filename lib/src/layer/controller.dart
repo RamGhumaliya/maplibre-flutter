@@ -235,6 +235,26 @@ class LayerController extends ChangeNotifier {
     }
   }
 
+  /// Replaces all polygons in draw order with a single native source update.
+  Future<bool> replacePolygonsInLayer(
+    String layerName,
+    List<Polygon> polygons,
+  ) async {
+    final id = _layerNames[layerName];
+    if (id == null) return false;
+    try {
+      await rlib.replacePolygonLayer(
+        sessionId: sessionId,
+        layerId: id,
+        polygons: polygons,
+      );
+      return true;
+    } catch (e) {
+      _log.severe('Error replacing polygons in "$layerName"', e);
+      return false;
+    }
+  }
+
   Future<bool> removePolygonFromLayer(String layerName, int index) async {
     final id = _layerNames[layerName];
     if (id == null) return false;

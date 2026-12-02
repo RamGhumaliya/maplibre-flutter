@@ -190,6 +190,31 @@ impl MapSession {
         self.add_managed_layer(GeoLayerKind::Polygon, polygons.iter().map(polygon_feature))
     }
 
+    pub fn replace_polygon_layer(&self, layer_id: u32, polygons: &[Polygon]) -> anyhow::Result<()> {
+        let mut layers = self.managed_layers.lock();
+        let layer = layers
+            .get_mut(&layer_id)
+            .ok_or_else(|| anyhow!("Layer {layer_id} not found"))?;
+        if layer.kind != GeoLayerKind::Polygon {
+            return Err(anyhow!("Layer {layer_id} type mismatch"));
+        }
+        let first = layer.next_feature_id;
+        let next = first
+            .checked_add(u32::try_from(polygons.len())?)
+            .ok_or_else(|| anyhow!("Layer {layer_id} feature IDs exhausted"))?;
+        let features = (first..next)
+            .zip(polygons.iter().map(polygon_feature))
+            .filter_map(|(id, feature)| feature.map(|feature| (id, feature)))
+            .collect();
+        self.thread.send(Command::ReplaceGeoFeatures {
+            layer: layer_id,
+            features,
+        })?;
+        layer.feature_ids = (first..next).collect();
+        layer.next_feature_id = next;
+        Ok(())
+    }
+
     fn add_feature(
         &self,
         layer_id: u32,

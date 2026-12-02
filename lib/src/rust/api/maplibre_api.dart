@@ -69,6 +69,17 @@ Future<int> addPointToLayer({
   point: point,
 );
 
+/// Replaces a polygon layer's entire ordered collection. Invalidates old feature IDs.
+Future<void> replacePolygonLayer({
+  required int sessionId,
+  required int layerId,
+  required List<Polygon> polygons,
+}) => RustLib.instance.api.crateApiMaplibreApiReplacePolygonLayer(
+  sessionId: sessionId,
+  layerId: layerId,
+  polygons: polygons,
+);
+
 Future<int> addPolygonToLayer({
   required int sessionId,
   required int layerId,
