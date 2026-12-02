@@ -53,12 +53,17 @@ Future<CreateNewSessionResponse> createNewMapSession({
   registerWebMapMath();
   await loadMapLibreJs();
   final id = ++_lastSessionId;
-  _sessions[id] = _WebSession(config);
+  _sessions[id] = _WebSession(id, config);
   return CreateNewSessionResponse(
     sessionId: id,
     textureId: PlatformInt64Util.from(id),
   );
 }
+
+/// Browser frames carry their texture ID too; the surface is keyed by it.
+Future<CreateNewSessionResponse> createSynchronizedMapSession({
+  required MapInitConfig config,
+}) => createNewMapSession(config: config);
 
 Future<void> requestMapRedraw({required int sessionId}) async =>
     _session(sessionId).map.triggerRepaint();
@@ -113,6 +118,16 @@ Future<int> addPolygonToLayer({
 }) async => _session(
   sessionId,
 ).addGeoFeature(layerId, _GeoKind.polygon, _polygonFeature(polygon));
+
+/// Replaces a polygon layer's whole ordered collection in one update. Feature
+/// ids continue where the layer left off, so old ids stay invalid.
+Future<void> replacePolygonLayer({
+  required int sessionId,
+  required int layerId,
+  required List<Polygon> polygons,
+}) async => _session(sessionId).replaceGeoFeatures(layerId, _GeoKind.polygon, [
+  for (final polygon in polygons) _polygonFeature(polygon),
+]);
 
 Future<bool> removePointFromLayer({
   required int sessionId,
@@ -250,7 +265,7 @@ _WebSession _session(int sessionId) =>
     _sessions[sessionId] ?? (throw StateError('Session $sessionId not found'));
 
 class _WebSession {
-  _WebSession(MapInitConfig config)
+  _WebSession(this.id, MapInitConfig config)
     : _size = config.mapSize,
       // API zoom levels use 256px tiles, MapLibre uses 512px tiles.
       _minZoom = config.minZoom - 1,
@@ -309,6 +324,10 @@ class _WebSession {
   }
 
   final web.HTMLDivElement element = web.HTMLDivElement();
+
+  /// The session id, which web frames use as their texture id.
+  final int id;
+
   late final JsMap map;
   late final web.ResizeObserver _observer;
   final frames = rx.BehaviorSubject<RenderedMapFrame>();
@@ -346,7 +365,12 @@ class _WebSession {
     if (_destroyed) return;
     _sequence += BigInt.one;
     frames.add(
-      RenderedMapFrame(sequence: _sequence, viewport: viewport, mapSize: _size),
+      RenderedMapFrame(
+        sequence: _sequence,
+        viewport: viewport,
+        mapSize: _size,
+        textureId: PlatformInt64Util.from(id),
+      ),
     );
   }
 
@@ -480,6 +504,22 @@ class _WebSession {
     if (feature != null) layer.features[id] = feature;
     _syncGeoLayer(layerId);
     return id;
+  }
+
+  void replaceGeoFeatures(
+    int layerId,
+    _GeoKind kind,
+    List<Map<String, Object>?> features,
+  ) {
+    final layer =
+        _geoLayers[layerId] ?? (throw StateError('Layer $layerId not found'));
+    if (layer.kind != kind) throw StateError('Layer $layerId type mismatch');
+    layer.features.clear();
+    for (final feature in features) {
+      final id = layer.nextId++;
+      if (feature != null) layer.features[id] = feature;
+    }
+    _syncGeoLayer(layerId);
   }
 
   bool removeGeoFeature(int layerId, _GeoKind kind, int featureId) {

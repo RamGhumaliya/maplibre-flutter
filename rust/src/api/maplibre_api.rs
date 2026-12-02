@@ -48,9 +48,24 @@ pub struct CreateNewSessionResponse {
 pub async fn create_new_map_session(
     config: MapInitConfig,
 ) -> anyhow::Result<CreateNewSessionResponse> {
+    create_map_session(config, false).await
+}
+
+/// Creates a session whose frame stream supplies the texture ID and viewport
+/// together. The consumer must display the texture ID from each new frame.
+pub async fn create_synchronized_map_session(
+    config: MapInitConfig,
+) -> anyhow::Result<CreateNewSessionResponse> {
+    create_map_session(config, true).await
+}
+
+async fn create_map_session(
+    config: MapInitConfig,
+    synchronized: bool,
+) -> anyhow::Result<CreateNewSessionResponse> {
     info!("create_new_map_session was called");
     TOKIO_HANDLE.get_or_init(|| tokio::runtime::Handle::current());
-    let session = MapSession::new(config).await?;
+    let session = MapSession::with_synchronized_frames(config, synchronized).await?;
     info!("New map session created with ID {}", session.session_id);
     Ok(CreateNewSessionResponse {
         session_id: session.session_id,
@@ -158,6 +173,22 @@ pub async fn add_point_to_layer(
     session.add_point_to_layer(layer_id, point).await
 }
 
+/// Replaces a polygon layer's entire ordered collection. Invalidates old feature IDs.
+pub async fn replace_polygon_layer(
+    session_id: SessionID,
+    layer_id: u32,
+    polygons: Vec<Polygon>,
+) -> anyhow::Result<()> {
+    let session = {
+        SESSIONS
+            .lock()
+            .get(&session_id)
+            .ok_or_else(|| anyhow::anyhow!("Session {} not found", session_id))?
+            .clone()
+    };
+    session.replace_polygon_layer(layer_id, &polygons)
+}
+
 pub async fn add_polygon_to_layer(
     session_id: SessionID,
     layer_id: u32,
@@ -215,7 +246,8 @@ pub async fn get_map_viewport(session_id: SessionID) -> Option<MapViewport> {
     return session.get_viewport().await;
 }
 
-/// Emits the viewport used for each completed texture render.
+/// Emits the viewport used for each completed texture render. For a
+/// synchronized session the frame also identifies the texture to display.
 ///
 /// The underlying watch channel keeps only the newest frame so Flutter cannot
 /// build up stale overlay updates while the map is moving.
