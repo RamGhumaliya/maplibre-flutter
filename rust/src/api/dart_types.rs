@@ -2,7 +2,7 @@
 //! All types here are used by flutter_rust_bridge_codegen.
 use flutter_rust_bridge::frb;
 
-use crate::core::camera::Projection;
+use crate::core::camera::projection_from_viewport;
 use std::f64;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -77,7 +77,7 @@ impl GeoLocation {
     /// bearing and pitch the viewport carries.
     #[frb(sync)]
     pub fn to_screen(self, height: f64, width: f64, vp: MapViewport) -> ScreenLocation {
-        let projection = Projection::from_viewport(&vp, width, height);
+        let projection = projection_from_viewport(&vp, width, height);
         let (mx, my) = lat_lon_to_mercator(self.latitude, self.longitude);
         let (x, y) = projection.project(mx, my).unwrap_or((OFFSCREEN, OFFSCREEN));
         ScreenLocation { x, y }
@@ -101,7 +101,7 @@ impl GeoLocation {
 impl ScreenLocation {
     #[frb(sync)]
     pub fn to_geographical(self, vp: MapViewport, height: f64, width: f64) -> GeoLocation {
-        let (mx, my) = Projection::from_viewport(&vp, width, height).unproject(self.x, self.y);
+        let (mx, my) = projection_from_viewport(&vp, width, height).unproject(self.x, self.y);
         let (lat, lng) = mercator_to_lat_lon(mx, my);
         GeoLocation {
             latitude: lat,

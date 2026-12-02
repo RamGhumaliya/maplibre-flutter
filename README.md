@@ -191,6 +191,19 @@ next to the application's `index.html`:
 
 They are loaded with the first map, unless the page already includes them.
 
+Also serve the map camera from the same folder. It is the Rust camera the native
+renderer uses (`rust/camera`), built to WebAssembly so that browsers move and
+project the map exactly like native platforms. With
+[Task](https://taskfile.dev/), `rustup target add wasm32-unknown-unknown` and
+`cargo install wasm-bindgen-cli --locked --version 0.2.118`, run:
+
+```bash
+task web.camera OUTPUT=/path/to/your_app/web/maplibre-gl
+```
+
+This writes `maplibre_camera_web.js` and `maplibre_camera_web_bg.wasm`. Serve the
+`.wasm` file as `application/wasm` and the `.js` file as a JavaScript module.
+
 For Hebrew and Arabic labels, also serve `dist/mapbox-gl-rtl-text.js` of
 [`@mapbox/mapbox-gl-rtl-text`](https://github.com/mapbox/mapbox-gl-rtl-text) 0.3.0,
 with its licence, from the same folder. Without it MapLibre GL JS draws such text

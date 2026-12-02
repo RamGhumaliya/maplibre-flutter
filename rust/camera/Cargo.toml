@@ -1,0 +1,7 @@
+[package]
+name = "maplibre_camera"
+version = "0.1.0"
+edition = "2021"
+description = "Camera and projection maths shared by the native renderer and browsers"
+
+[dependencies]

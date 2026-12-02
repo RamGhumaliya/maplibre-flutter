@@ -36,6 +36,17 @@ tasks:
         dir: rust
         cmds:
             - cargo test
+            - cargo test --manifest-path camera/Cargo.toml
+
+    # --- Web ---
+    web.camera:
+        desc: Build the WebAssembly camera (OUTPUT is the app's maplibre-gl folder)
+        dir: rust/camera_web
+        vars:
+            OUTPUT: '{{default "../../build/web" .OUTPUT}}'
+        cmds:
+            - cargo build --locked --release --target wasm32-unknown-unknown
+            - wasm-bindgen --target web --no-typescript --out-dir "{{.OUTPUT}}" target/wasm32-unknown-unknown/release/maplibre_camera_web.wasm
 
     rust.fix:
         desc: Fix Rust code issues where possible
