@@ -81,6 +81,10 @@ pub enum Command {
         layer: u32,
         id: u32,
     },
+    ReplaceGeoFeatures {
+        layer: u32,
+        features: Vec<(u32, Value)>,
+    },
     Event(UserEvent),
     Redraw,
     /// Flutter acquired the queued texture; render the next camera position now.
@@ -475,6 +479,12 @@ impl MapState {
             Command::RemoveGeoFeature { layer, id } => {
                 if let Some(geo) = self.geo.get_mut(&layer) {
                     geo.features.retain(|(fid, _)| *fid != id);
+                    self.update_geo_source(layer);
+                }
+            }
+            Command::ReplaceGeoFeatures { layer, features } => {
+                if let Some(geo) = self.geo.get_mut(&layer) {
+                    geo.features = features;
                     self.update_geo_source(layer);
                 }
             }
