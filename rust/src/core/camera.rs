@@ -7,7 +7,7 @@ use std::ops::{Deref, DerefMut};
 
 use crate::api::dart_types::{GeoLocation, MapViewport};
 
-pub use maplibre_camera::{Projection, MAX_PITCH, MAX_ZOOM, MIN_ZOOM};
+pub use maplibre_camera::{LatLng, Projection, MAX_PITCH, MAX_ZOOM, MIN_ZOOM};
 
 /// The bridge's viewport as a [`Projection`] for a screen of `width` x `height`.
 pub fn projection_from_viewport(vp: &MapViewport, width: f64, height: f64) -> Projection {
@@ -31,7 +31,7 @@ pub struct Camera(maplibre_camera::Camera);
 impl Camera {
     pub fn new(center: GeoLocation, zoom: f64) -> Self {
         Self(maplibre_camera::Camera::new(
-            maplibre_camera::LatLng {
+            LatLng {
                 latitude: center.latitude,
                 longitude: center.longitude,
             },

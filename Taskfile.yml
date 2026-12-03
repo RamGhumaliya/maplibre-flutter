@@ -37,6 +37,7 @@ tasks:
         cmds:
             - cargo test
             - cargo test --manifest-path camera/Cargo.toml
+            - cargo test --manifest-path camera_web/Cargo.toml
 
     # --- Web ---
     web.camera:

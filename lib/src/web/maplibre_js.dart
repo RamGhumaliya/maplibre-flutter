@@ -96,6 +96,24 @@ extension type JsCamera._(JSObject _) implements JSObject {
   );
 }
 
+/// `GeoLocation.toScreen` of the shared projection, for `[lat, lng, ...]`.
+@JS('maplibreCamera.places_to_screen')
+external JSFloat64Array jsPlacesToScreen(
+  JSFloat64Array viewport,
+  double width,
+  double height,
+  JSFloat64Array places,
+);
+
+@JS('maplibreCamera.screen_to_place')
+external JSFloat64Array jsScreenToPlace(
+  JSFloat64Array viewport,
+  double width,
+  double height,
+  double x,
+  double y,
+);
+
 extension type JsLngLat._(JSObject _) implements JSObject {
   external double get lng;
   external double get lat;

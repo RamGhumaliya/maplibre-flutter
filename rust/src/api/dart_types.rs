@@ -2,7 +2,7 @@
 //! All types here are used by flutter_rust_bridge_codegen.
 use flutter_rust_bridge::frb;
 
-use crate::core::camera::projection_from_viewport;
+use crate::core::camera::{projection_from_viewport, LatLng};
 use std::f64;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -54,32 +54,16 @@ pub struct ScreenLocation {
     pub y: f64,
 }
 
-const R: f64 = 6378137.0;
-
-fn lat_lon_to_mercator(lat: f64, lon: f64) -> (f64, f64) {
-    let lat_rad = lat.to_radians();
-    let x = lon.to_radians() * R;
-    let y = (std::f64::consts::FRAC_PI_4 + lat_rad / 2.0).tan().ln() * R;
-    (x, y)
-}
-
-fn mercator_to_lat_lon(x: f64, y: f64) -> (f64, f64) {
-    let lat = (2.0 * (y / R).exp().atan() - std::f64::consts::FRAC_PI_2).to_degrees();
-    let lon = (x / R).to_degrees();
-    (lat, lon)
-}
-
-/// Screen position used for points that cannot be projected (behind the camera).
-const OFFSCREEN: f64 = -1.0e7;
-
 impl GeoLocation {
     /// Projects onto a `width` x `height` screen showing `vp`, including any
     /// bearing and pitch the viewport carries.
     #[frb(sync)]
     pub fn to_screen(self, height: f64, width: f64, vp: MapViewport) -> ScreenLocation {
         let projection = projection_from_viewport(&vp, width, height);
-        let (mx, my) = lat_lon_to_mercator(self.latitude, self.longitude);
-        let (x, y) = projection.project(mx, my).unwrap_or((OFFSCREEN, OFFSCREEN));
+        let (x, y) = projection.place_to_screen(LatLng {
+            latitude: self.latitude,
+            longitude: self.longitude,
+        });
         ScreenLocation { x, y }
     }
 
@@ -101,11 +85,10 @@ impl GeoLocation {
 impl ScreenLocation {
     #[frb(sync)]
     pub fn to_geographical(self, vp: MapViewport, height: f64, width: f64) -> GeoLocation {
-        let (mx, my) = projection_from_viewport(&vp, width, height).unproject(self.x, self.y);
-        let (lat, lng) = mercator_to_lat_lon(mx, my);
+        let place = projection_from_viewport(&vp, width, height).screen_to_place(self.x, self.y);
         GeoLocation {
-            latitude: lat,
-            longitude: lng,
+            latitude: place.latitude,
+            longitude: place.longitude,
         }
     }
 }

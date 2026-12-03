@@ -38,6 +38,29 @@ pub const MIN_ZOOM: f64 = 0.0;
 pub const MAX_ZOOM: f64 = 22.0;
 pub const MAX_PITCH: f64 = 60.0;
 
+/// Screen position, on both axes, of a place that cannot be projected (behind
+/// the camera).
+pub const OFFSCREEN: f64 = -1.0e7;
+
+/// Degrees to Web Mercator meters.
+pub fn lat_lng_to_mercator(latitude: f64, longitude: f64) -> (f64, f64) {
+    let x = longitude.to_radians() * EARTH_RADIUS;
+    let y = (std::f64::consts::FRAC_PI_4 + latitude.to_radians() / 2.0)
+        .tan()
+        .ln()
+        * EARTH_RADIUS;
+    (x, y)
+}
+
+/// Web Mercator meters to degrees.
+pub fn mercator_to_lat_lng(x: f64, y: f64) -> LatLng {
+    LatLng {
+        latitude: (2.0 * (y / EARTH_RADIUS).exp().atan() - std::f64::consts::FRAC_PI_2)
+            .to_degrees(),
+        longitude: (x / EARTH_RADIUS).to_degrees(),
+    }
+}
+
 /// Maps between Web Mercator meters and screen pixels for a (possibly rotated
 /// and tilted) view. Screen space has its origin at the top-left corner.
 #[derive(Debug, Clone, Copy)]
@@ -86,6 +109,19 @@ impl Projection {
         }
         let k = d / depth;
         Some((self.width / 2.0 + x * k, self.height / 2.0 + y * cos_p * k))
+    }
+
+    /// Where a place appears on screen, or [`OFFSCREEN`] when it cannot be
+    /// projected. The one rule behind `GeoLocation.toScreen` on every platform.
+    pub fn place_to_screen(&self, place: LatLng) -> (f64, f64) {
+        let (mx, my) = lat_lng_to_mercator(place.latitude, place.longitude);
+        self.project(mx, my).unwrap_or((OFFSCREEN, OFFSCREEN))
+    }
+
+    /// The ground place under a screen position.
+    pub fn screen_to_place(&self, sx: f64, sy: f64) -> LatLng {
+        let (mx, my) = self.unproject(sx, sy);
+        mercator_to_lat_lng(mx, my)
     }
 
     /// Screen pixels to Mercator meters on the ground plane. Positions at or
@@ -360,6 +396,37 @@ mod tests {
             .project(grabbed.0, grabbed.1)
             .unwrap();
         assert!((sx - 360.0).abs() < 1e-6 && (sy - 375.0).abs() < 1e-6);
+    }
+
+    /// A place whose depth is `fraction` of the camera distance, for a view
+    /// tilted 60 degrees and facing north.
+    fn place_at_depth(projection: &Projection, fraction: f64) -> LatLng {
+        let d = projection.distance();
+        let south = d * (1.0 - fraction) / projection.pitch.to_radians().sin();
+        mercator_to_lat_lng(
+            projection.center_x,
+            projection.center_y - south / projection.scale,
+        )
+    }
+
+    #[test]
+    fn places_close_to_the_near_plane_are_projected_until_behind_the_camera() {
+        let projection = oriented(0.0, 60.0).projection(800.0, 600.0);
+        // Far below the screen, but still in front of the camera.
+        let (_, y) = projection.place_to_screen(place_at_depth(&projection, 0.005));
+        assert!(y > 10_000.0 && y.is_finite());
+        let behind = projection.place_to_screen(place_at_depth(&projection, -0.005));
+        assert_eq!(behind, (OFFSCREEN, OFFSCREEN));
+    }
+
+    #[test]
+    fn screen_positions_convert_back_to_the_same_place() {
+        let projection = oriented(35.0, 45.0).projection(800.0, 600.0);
+        let place = loc(10.2, 20.3);
+        let (x, y) = projection.place_to_screen(place);
+        let back = projection.screen_to_place(x, y);
+        assert!((back.latitude - place.latitude).abs() < 1e-9);
+        assert!((back.longitude - place.longitude).abs() < 1e-9);
     }
 
     #[test]

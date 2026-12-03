@@ -83,24 +83,18 @@ Future<int> addPointFeatureLayer({
   required int sessionId,
   required List<Point> initialPoints,
 }) async {
-  final session = _session(sessionId);
-  final layer = session.addGeoLayer(_GeoKind.point);
-  for (final point in initialPoints) {
-    session.addGeoFeature(layer, _GeoKind.point, _pointFeature(point));
-  }
-  return layer;
+  return _session(sessionId).addGeoLayer(_GeoKind.point, [
+    for (final point in initialPoints) _pointFeature(point),
+  ]);
 }
 
 Future<int> addPolygonFeatureLayer({
   required int sessionId,
   required List<Polygon> initialPolygons,
 }) async {
-  final session = _session(sessionId);
-  final layer = session.addGeoLayer(_GeoKind.polygon);
-  for (final polygon in initialPolygons) {
-    session.addGeoFeature(layer, _GeoKind.polygon, _polygonFeature(polygon));
-  }
-  return layer;
+  return _session(sessionId).addGeoLayer(_GeoKind.polygon, [
+    for (final polygon in initialPolygons) _polygonFeature(polygon),
+  ]);
 }
 
 Future<int> addPointToLayer({
@@ -240,6 +234,15 @@ class _GeoLayer {
   final _GeoKind kind;
   final features = <int, Map<String, Object>>{};
   var nextId = 0;
+
+  /// Adds features in order. One that cannot be drawn still takes an id, as on
+  /// native.
+  void append(List<Map<String, Object>?> added) {
+    for (final feature in added) {
+      final id = nextId++;
+      if (feature != null) features[id] = feature;
+    }
+  }
 }
 
 Future<MapViewport?> getMapViewport({required int sessionId}) async =>
@@ -462,15 +465,13 @@ class _WebSession {
               : (jsonDecode(style) as Object).jsify()!,
         );
       case LayerConfig_PolygonLayer(:final features):
-        final id = addGeoLayer(_GeoKind.polygon);
-        for (final polygon in features) {
-          addGeoFeature(id, _GeoKind.polygon, _polygonFeature(polygon));
-        }
+        addGeoLayer(_GeoKind.polygon, [
+          for (final polygon in features) _polygonFeature(polygon),
+        ]);
       case LayerConfig_PointLayer(:final features):
-        final id = addGeoLayer(_GeoKind.point);
-        for (final point in features) {
-          addGeoFeature(id, _GeoKind.point, _pointFeature(point));
-        }
+        addGeoLayer(_GeoKind.point, [
+          for (final point in features) _pointFeature(point),
+        ]);
       case LayerConfig_WidgetLayer():
         break;
     }
@@ -487,9 +488,11 @@ class _WebSession {
   var _lastGeoLayer = 0;
   var _styleReady = false;
 
-  int addGeoLayer(_GeoKind kind) {
+  /// Creates a layer holding [initial], numbered in order, and draws it once.
+  int addGeoLayer(_GeoKind kind, List<Map<String, Object>?> initial) {
     final id = ++_lastGeoLayer;
-    _geoLayers[id] = _GeoLayer(kind);
+    final layer = _geoLayers[id] = _GeoLayer(kind);
+    layer.append(initial);
     _syncGeoLayer(id);
     return id;
   }
@@ -515,10 +518,7 @@ class _WebSession {
         _geoLayers[layerId] ?? (throw StateError('Layer $layerId not found'));
     if (layer.kind != kind) throw StateError('Layer $layerId type mismatch');
     layer.features.clear();
-    for (final feature in features) {
-      final id = layer.nextId++;
-      if (feature != null) layer.features[id] = feature;
-    }
+    layer.append(features);
     _syncGeoLayer(layerId);
   }
 

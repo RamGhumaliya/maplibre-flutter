@@ -1,22 +1,50 @@
 /// The engine's synchronous maths, used by markers, clusters and polygon
-/// editing, for browsers where there is no engine to call.
+/// editing, for browsers where there is no engine to call. It runs the same
+/// Rust projection as native, from the WebAssembly camera.
 library;
 
-import 'dart:ui';
+import 'dart:js_interop';
+import 'dart:typed_data';
 
-import '../projection/path_projection.dart';
 import '../rust/api/dart_types.dart';
 import '../rust/frb_generated.dart';
-
-/// Screen position of points that cannot be projected, as in `dart_types.rs`.
-const _offscreen = ScreenLocation(x: -1e7, y: -1e7);
+import 'maplibre_js.dart';
 
 /// Answers the calls that `dart_types.dart` makes into the bridge. Safe to call
-/// more than once.
+/// more than once. The camera must have loaded before the first of them.
 void registerWebMapMath() {
   if (!RustLib.instance.initialized) {
     RustLib.initMock(api: _WebMapMath());
   }
+}
+
+JSFloat64Array _viewport(MapViewport vp) => Float64List.fromList([
+  vp.xMin,
+  vp.xMax,
+  vp.yMin,
+  vp.yMax,
+  vp.bearing,
+  vp.pitch,
+]).toJS;
+
+List<ScreenLocation> _toScreen(
+  List<GeoLocation> places,
+  double width,
+  double height,
+  MapViewport vp,
+) {
+  final screen = jsPlacesToScreen(
+    _viewport(vp),
+    width,
+    height,
+    Float64List.fromList([
+      for (final place in places) ...[place.latitude, place.longitude],
+    ]).toJS,
+  ).toDart;
+  return [
+    for (var i = 0; i < screen.length; i += 2)
+      ScreenLocation(x: screen[i], y: screen[i + 1]),
+  ];
 }
 
 class _WebMapMath implements RustLibApi {
@@ -26,7 +54,7 @@ class _WebMapMath implements RustLibApi {
     required double height,
     required double width,
     required MapViewport vp,
-  }) => _toScreen(that, _projection(vp, width, height));
+  }) => _toScreen([that], width, height, vp).single;
 
   @override
   List<ScreenLocation> crateApiDartTypesGeoLocationPointsToScreen({
@@ -34,10 +62,7 @@ class _WebMapMath implements RustLibApi {
     required double height,
     required double width,
     required MapViewport vp,
-  }) {
-    final projection = _projection(vp, width, height);
-    return [for (final point in points) _toScreen(point, projection)];
-  }
+  }) => _toScreen(points, width, height, vp);
 
   @override
   GeoLocation crateApiDartTypesScreenLocationToGeographical({
@@ -45,24 +70,15 @@ class _WebMapMath implements RustLibApi {
     required MapViewport vp,
     required double height,
     required double width,
-  }) =>
-      _projection(vp, width, height).unprojectPoint(Offset(that.x, that.y)) ??
-      fromMercator(Offset((vp.xMin + vp.xMax) / 2, (vp.yMin + vp.yMax) / 2));
-
-  MapLibrePathProjection _projection(
-    MapViewport viewport,
-    double width,
-    double height,
-  ) => MapLibrePathProjection(viewport: viewport, size: Size(width, height));
-
-  ScreenLocation _toScreen(
-    GeoLocation point,
-    MapLibrePathProjection projection,
-  ) {
-    final screen = projection.projectPoint(point);
-    return screen == null
-        ? _offscreen
-        : ScreenLocation(x: screen.dx, y: screen.dy);
+  }) {
+    final place = jsScreenToPlace(
+      _viewport(vp),
+      width,
+      height,
+      that.x,
+      that.y,
+    ).toDart;
+    return GeoLocation(latitude: place[0], longitude: place[1]);
   }
 
   @override
