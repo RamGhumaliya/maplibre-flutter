@@ -1,0 +1,16 @@
+[package]
+name = "maplibre_camera_web"
+version = "0.1.0"
+edition = "2021"
+description = "WebAssembly build of maplibre_camera for browsers"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+maplibre_camera = { path = "../camera" }
+wasm-bindgen = "=0.2.118"
+
+[profile.release]
+opt-level = "s"
+lto = true

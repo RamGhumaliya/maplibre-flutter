@@ -11,6 +11,7 @@ default = ["standalone-frb"]
 standalone-frb = []
 
 [dependencies]
+maplibre_camera = { path = "camera" }
 flutter_rust_bridge = { git = "https://github.com/fzyzcjy/flutter_rust_bridge", rev = "d6449ef22715c8326b2c382b0c7dd6207b9d1e95" }
 flutter-plugin-sdk = "0.1.0"
 # The SDK re-exports its own wgpu (30.0.0). Depending on the same revision and
