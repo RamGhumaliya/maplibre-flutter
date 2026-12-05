@@ -87,8 +87,8 @@ extension type JsCamera._(JSObject _) implements JSObject {
   );
   @JS('pitch_by')
   external void pitchBy(double degrees);
-  external JSArray<JSNumber> viewport(double width, double height);
-  external JSArray<JSNumber> unproject(
+  external JSFloat64Array viewport(double width, double height);
+  external JSFloat64Array unproject(
     double px,
     double py,
     double width,

@@ -45,10 +45,7 @@ class WebCamera {
 
   /// The flat Web Mercator box around the center at the current scale.
   MapViewport viewport(Size size) {
-    final box = [
-      for (final v in _camera.viewport(size.width, size.height).toDart)
-        v.toDartDouble,
-    ];
+    final box = _camera.viewport(size.width, size.height).toDart;
     return MapViewport(
       xMin: box[0],
       xMax: box[1],
@@ -61,13 +58,9 @@ class WebCamera {
 
   /// Mercator meters on the ground under a screen position.
   Offset unproject(Offset point, Size size) {
-    final meters = [
-      for (final v
-          in _camera
-              .unproject(point.dx, point.dy, size.width, size.height)
-              .toDart)
-        v.toDartDouble,
-    ];
+    final meters = _camera
+        .unproject(point.dx, point.dy, size.width, size.height)
+        .toDart;
     return Offset(meters[0], meters[1]);
   }
 
